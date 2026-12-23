@@ -1,5 +1,10 @@
 # ioc-extractor
 
+[![CI](https://img.shields.io/github/actions/workflow/status/feneskrzc/ioc-extractor/ci.yml?branch=main&label=CI)](https://github.com/feneskrzc/ioc-extractor/actions/workflows/ci.yml)
+[![Python Version](https://img.shields.io/python/required-version-toml?tomlFilePath=https%3A%2F%2Fraw.githubusercontent.com%2Ffeneskrzc%2Fioc-extractor%2Fmain%2Fpyproject.toml)](https://github.com/feneskrzc/ioc-extractor/blob/main/pyproject.toml)
+[![License](https://img.shields.io/github/license/feneskrzc/ioc-extractor)](https://github.com/feneskrzc/ioc-extractor/blob/main/LICENSE)
+[![Latest Release](https://img.shields.io/github/v/release/feneskrzc/ioc-extractor)](https://github.com/feneskrzc/ioc-extractor/releases/latest)
+
 A lightweight, zero-dependency Python 3.11+ CLI tool to extract, validate, refang, and deduplicate **Indicators of Compromise (IOCs)** from security logs, incident notes, directories, and standard input.
 
 ## Authorized & Ethical Use Notice
