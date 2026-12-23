@@ -18,11 +18,17 @@ This tool is intended strictly for defensive security operations, threat intelli
   - **IPv4 (`ipv4`)**: Validated via `ipaddress.IPv4Address`; rejects invalid octets (e.g., `999.1.2.3`), leading zeros, and dotted version numbers (e.g., `1.2.3.4.5`).
   - **IPv6 (`ipv6`)**: Validated via `ipaddress.IPv6Address`; supports bracketed (`[2001:db8::1]`), compressed, and expanded forms, and canonicalizes via `str(IPv6Address(...))` for accurate deduplication.
   - **URL (`url`)**: Extracts `http://`, `https://`, and `ftp://` URLs with smart trailing punctuation trimming (handling quotes, commas, periods, and unbalanced brackets/parentheses).
-  - **Domain (`domain`)**: Extracts standalone domains and domains embedded in URLs, normalizes to lowercase, deduplicates, and filters common file-extension false positives (`.exe`, `.dll`, `.py`, `.json`, `.log`, `.txt`, `.csv`, `.zip`, `.pdf`, `.png`, `.evtx`, `.yml`, `.yaml`, `.xml`, `.html`, `.js`, `.css`, `.sh`, `.bat`, `.ps1`, `.tmp`, `.bak`, `.cfg`, `.ini`, `.conf`, and more).
+  - **Domain (`domain`)**: Extracts standalone domains and domains embedded in URLs, normalizes to lowercase, deduplicates, and validates the final label against an **offline IANA/ICANN root TLD reference set** (`src/ioc_extractor/tlds.py`, 1,454 ASCII & punycode TLDs with zero runtime dependencies). Combines offline TLD validation with an ambiguous file-extension guard (`.py`, `.sh`, `.pl`, `.md`, `.zip`, `.mov`, `.rs`, `.so`, `.ml`, `.java`, `.cab`) and programming-language namespace filtering (`java.*`, `javax.*`, `System.*`, `os.path.*`, `org.apache.*`, `com.sun.*`) to suppress common log false positives such as `app.config`, `web.config`, `java.lang.Object`, `System.Text.Json`, `os.path.join`, and `README.md`, while preserving valid domains found in explicit URLs.
   - **File Hashes (`md5`, `sha1`, `sha256`)**: Enforces strict alphanumeric boundaries so SHA-256 hashes never match as SHA-1 or MD5, normalized to lowercase and deduplicated.
 - **Automatic defang refanging**: Handles `hxxp://`, `hxxps://`, `[.]`, `(.)`, `[:]`, and related notations by default, with `--no-refang` to disable.
-- **Flexible filtering & input**: Filter by IOC type (`--types`), exclude private/loopback/link-local/reserved IPs (`--exclude-private`), scan directories recursively (`--recursive`), or read from stdin (`-` or piped input).
+- **Flexible filtering & input**: Filter by IOC type (`--types`), exclude private/loopback/link-local/unspecified/multicast/reserved IPs (`--exclude-private`), scan directories recursively (`--recursive`), or read from stdin (`-` or piped input).
 - **Structured reporting**: Export clean `text`, `json`, or `csv` reports to stdout or a file (`--output`).
+
+> **Note on `--exclude-private`:** This flag filters RFC 1918 private (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), CGNAT (`100.64.0.0/10`), ULA (`fc00::/7`), loopback (`127.0.0.0/8`, `::1`), link-local (`169.254.0.0/16`, `fe80::/10`), unspecified (`0.0.0.0/8`, `::`), multicast (`224.0.0.0/4`, `ff00::/8`), and reserved ranges, while intentionally preserving **RFC 5737** (`192.0.2.0/24`, `198.51.100.0/24`, `203.0.113.0/24`) and **RFC 3849** (`2001:db8::/32`) documentation ranges so lab, training, and test fixtures work consistently.
+
+## Validation Summary
+
+Domain extraction and false-positive filtering have been validated offline against synthetic security logs, anonymized Windows/Java/.NET/Python runtime trace tokens, and automated regression tests covering non-IANA config/file tokens (`app.config`, `web.config`, `10.0.19045.4529`), programming namespaces (`java.lang.Object`, `javax.crypto.Cipher`, `System.Text.Json`, `System.Net.Http.HttpClient`, `os.path.join`), ambiguous file extensions (`my_script.py`, `archive.zip`, `README.md`), and legitimate domains across diverse IANA TLDs.
 
 ## Installation
 
@@ -192,12 +198,14 @@ ioc-extractor/
 │       ├── __main__.py
 │       ├── cli.py
 │       ├── extractor.py
-│       └── reporter.py
+│       ├── reporter.py
+│       └── tlds.py
 ├── tests/
 │   ├── __init__.py
 │   ├── test_cli_and_reporting.py
 │   └── test_extractor.py
 ├── .gitignore
+├── CHANGELOG.md
 ├── LICENSE
 ├── README.md
 ├── pyproject.toml

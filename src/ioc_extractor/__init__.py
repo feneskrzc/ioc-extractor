@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 from .extractor import (
     FILE_EXTENSION_EXCLUSIONS,
@@ -21,9 +21,12 @@ from .reporter import (
     format_report,
     format_text,
 )
+from .tlds import AMBIGUOUS_FILE_EXTENSIONS, IANA_TLDS
 
 __all__ = [
+    "AMBIGUOUS_FILE_EXTENSIONS",
     "FILE_EXTENSION_EXCLUSIONS",
+    "IANA_TLDS",
     "IOC_TYPES",
     "IOCReport",
     "REPORT_FORMATS",

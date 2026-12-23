@@ -41,10 +41,20 @@ class TestIPv4Extraction(unittest.TestCase):
             "rfc1918=10.0.0.1,172.16.4.5,192.168.1.100 "
             "loopback=127.0.0.1 linklocal=169.254.10.20 "
             "cgnat=100.64.0.1 reserved=240.0.0.1 unspec=0.0.0.0 "
-            "multicast=224.0.0.1 external=203.0.113.55"
+            "multicast=224.0.0.1 "
+            "doc1=192.0.2.10 doc2=198.51.100.20 doc3=203.0.113.55"
         )
         report = extract_iocs(text, types=["ipv4"], exclude_private=True)
-        self.assertEqual(report.indicators["ipv4"], ["203.0.113.55"])
+        self.assertEqual(
+            report.indicators["ipv4"],
+            ["192.0.2.10", "198.51.100.20", "203.0.113.55"],
+        )
+
+    def test_rejects_windows_build_number_as_ipv4_and_domain(self) -> None:
+        text = "os_build=10.0.19045.4529 valid_ip=198.51.100.77"
+        report = extract_iocs(text, types=["ipv4", "domain"])
+        self.assertEqual(report.indicators["ipv4"], ["198.51.100.77"])
+        self.assertEqual(report.indicators["domain"], [])
 
 
 class TestIPv6Extraction(unittest.TestCase):
@@ -72,11 +82,15 @@ class TestIPv6Extraction(unittest.TestCase):
 
     def test_exclude_private_ipv6(self) -> None:
         text = (
-            "loopback=::1 linklocal=fe80::1 ula=fc00::1 ula2=fd12:3456::1 "
-            "mcast=ff02::1 mapped=::ffff:192.168.1.10 external=2001:db8::42"
+            "unspec=:: loopback=::1 linklocal=fe80::1 ula=fc00::1 ula2=fd12:3456::1 "
+            "mcast=ff02::1 mapped=::ffff:192.168.1.10 "
+            "rfc3849_a=2001:db8::42 rfc3849_b=2001:db8:abcd::9"
         )
         report = extract_iocs(text, types=["ipv6"], exclude_private=True)
-        self.assertEqual(report.indicators["ipv6"], ["2001:db8::42"])
+        self.assertEqual(
+            report.indicators["ipv6"],
+            ["2001:db8::42", "2001:db8:abcd::9"],
+        )
 
 
 class TestURLExtraction(unittest.TestCase):
@@ -153,6 +167,78 @@ class TestDomainExtraction(unittest.TestCase):
         text = " ".join(false_positives) + " legitimate=beacon.example.net"
         report = extract_iocs(text, types=["domain"])
         self.assertEqual(report.indicators["domain"], ["beacon.example.net"])
+
+    def test_rejects_config_namespaces_ambiguous_files_and_build_numbers(self) -> None:
+        false_positives = [
+            "app.config",
+            "web.config",
+            "java.lang.Object",
+            "javax.crypto.Cipher",
+            "os.path.join",
+            "System.Text.Json",
+            "System.Net.Http.HttpClient",
+            "System.Net",
+            "System.IO",
+            "System.Data",
+            "System.Security",
+            "java.io",
+            "java.net",
+            "java.util.Map",
+            "javax.net",
+            "os.path.open",
+            "com.sun.security",
+            "org.apache.commons.io",
+            "my_script.py",
+            "archive.zip",
+            "README.md",
+            "10.0.19045.4529",
+            "server.local",
+            "service.internal",
+            "Main.java",
+            "Loader.class",
+            "libcrypto.so",
+            "helper.pl",
+            "clip.mov",
+            "main.rs",
+            "model.ml",
+            "com.example",
+        ]
+        text = " ".join(false_positives) + " valid=malicious.example.org"
+        report = extract_iocs(text, types=["domain"])
+        self.assertEqual(report.indicators["domain"], ["malicious.example.org"])
+
+    def test_extracts_valid_domains_across_diverse_iana_tlds(self) -> None:
+        valid_domains = [
+            "alpha.example.com",
+            "beta.example.org",
+            "gamma.example.net",
+            "api.example.io",
+            "agent.example.ai",
+            "portal.example.co.uk",
+            "alerts.example.gov",
+            "campus.example.edu",
+            "beacon.example.xyz",
+            "relay.example.top",
+            "host.example.de",
+            "kurum.example.tr",
+            "soc.example.security",
+            "edge.example.cloud",
+            "intl.example.xn--p1ai",
+            "java.com",
+            "apache.org",
+        ]
+        text = " ".join(valid_domains)
+        report = extract_iocs(text, types=["domain"])
+        self.assertEqual(report.indicators["domain"], sorted(valid_domains))
+
+    def test_allows_ambiguous_iana_tld_when_inside_explicit_url(self) -> None:
+        text = (
+            "bare_file=main.rs bare_doc=README.md "
+            "explicit_url=https://portal.example.rs/login"
+        )
+        report = extract_iocs(text, types=["url", "domain"])
+        self.assertEqual(report.indicators["url"], ["https://portal.example.rs/login"])
+        self.assertEqual(report.indicators["domain"], ["portal.example.rs"])
 
 
 class TestHashExtraction(unittest.TestCase):

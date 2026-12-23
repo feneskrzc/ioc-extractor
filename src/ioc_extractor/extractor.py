@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 from urllib.parse import urlsplit, urlunsplit
 
+from .tlds import AMBIGUOUS_FILE_EXTENSIONS, IANA_TLDS
+
 IOC_TYPES: tuple[str, ...] = (
     "ipv4",
     "ipv6",
@@ -19,145 +21,97 @@ IOC_TYPES: tuple[str, ...] = (
     "sha256",
 )
 
-FILE_EXTENSION_EXCLUSIONS: frozenset[str] = frozenset(
+# Backwards-compatible alias for the ambiguous IANA TLD / file-extension guard.
+FILE_EXTENSION_EXCLUSIONS: frozenset[str] = AMBIGUOUS_FILE_EXTENSIONS
+
+# Programming-language namespace prefixes that should not be extracted as bare
+# domains even when the final label happens to be a valid IANA TLD (e.g.,
+# System.Net, System.IO, System.Data, java.util.Map, org.apache.commons.io).
+_NAMESPACE_ROOT_PREFIXES: frozenset[str] = frozenset({"javax"})
+
+_NAMESPACE_TWO_LABEL_PREFIXES: frozenset[tuple[str, str]] = frozenset(
     {
-        # Common executable, script, config, log, and document extensions
-        "exe",
-        "dll",
-        "py",
-        "json",
-        "log",
-        "txt",
-        "csv",
-        "zip",
-        "pdf",
-        "png",
-        "evtx",
-        "yml",
-        "yaml",
-        "xml",
-        "html",
-        "htm",
-        "js",
-        "css",
-        "sh",
-        "bat",
-        "ps1",
-        "tmp",
-        "bak",
-        "cfg",
-        "ini",
-        "conf",
-        # Additional unambiguous file/code/archive/media/binary extensions
-        "jpg",
-        "jpeg",
-        "gif",
-        "bmp",
-        "svg",
-        "ico",
-        "webp",
-        "doc",
-        "docx",
-        "xls",
-        "xlsx",
-        "ppt",
-        "pptx",
-        "rtf",
-        "tar",
-        "gz",
-        "tgz",
-        "bz2",
-        "xz",
-        "rar",
-        "7z",
-        "iso",
-        "img",
-        "bin",
-        "dat",
-        "db",
-        "sqlite",
-        "sqlite3",
-        "mdb",
-        "sys",
-        "drv",
-        "msi",
-        "msp",
-        "cab",
-        "ocx",
-        "cpl",
-        "scr",
-        "lnk",
-        "vbs",
-        "vbe",
-        "hta",
-        "jse",
-        "wsf",
-        "psm1",
-        "psd1",
-        "cmd",
-        "jar",
-        "war",
-        "ear",
-        "class",
-        "java",
-        "pyc",
-        "pyo",
-        "whl",
-        "cpp",
-        "hpp",
-        "cxx",
-        "hxx",
-        "tsx",
-        "jsx",
-        "mjs",
-        "cjs",
-        "php",
-        "asp",
-        "aspx",
-        "jsp",
-        "rb",
-        "go",
-        "rs",
-        "swift",
-        "kt",
-        "md",
-        "rst",
-        "toml",
-        "lock",
-        "env",
-        "pem",
-        "crt",
-        "cer",
-        "key",
-        "pfx",
-        "pcap",
-        "pcapng",
-        "eml",
-        "msg",
-        "dmp",
-        "elf",
-        "apk",
-        "ipa",
-        "dmg",
-        "deb",
-        "rpm",
-        "pkg",
-        "plist",
-        "reg",
-        "inf",
-        "old",
-        "orig",
-        "swp",
-        "mp3",
-        "mp4",
-        "wav",
-        "avi",
-        "mkv",
-        "mov",
-        "woff",
-        "woff2",
-        "ttf",
-        "otf",
+        # Java / JDK standard library namespaces
+        ("java", "applet"),
+        ("java", "awt"),
+        ("java", "beans"),
+        ("java", "io"),
+        ("java", "lang"),
+        ("java", "math"),
+        ("java", "net"),
+        ("java", "nio"),
+        ("java", "rmi"),
+        ("java", "security"),
+        ("java", "sql"),
+        ("java", "text"),
+        ("java", "time"),
+        ("java", "util"),
+        ("jdk", "internal"),
+        ("sun", "misc"),
+        ("sun", "net"),
+        ("sun", "nio"),
+        ("sun", "reflect"),
+        ("sun", "security"),
+        # .NET / C# namespaces
+        ("system", "collections"),
+        ("system", "componentmodel"),
+        ("system", "configuration"),
+        ("system", "data"),
+        ("system", "diagnostics"),
+        ("system", "drawing"),
+        ("system", "globalization"),
+        ("system", "io"),
+        ("system", "linq"),
+        ("system", "management"),
+        ("system", "net"),
+        ("system", "reflection"),
+        ("system", "runtime"),
+        ("system", "security"),
+        ("system", "serviceprocess"),
+        ("system", "text"),
+        ("system", "threading"),
+        ("system", "web"),
+        ("system", "windows"),
+        ("system", "xml"),
+        ("microsoft", "aspnetcore"),
+        ("microsoft", "csharp"),
+        ("microsoft", "extensions"),
+        ("microsoft", "visualbasic"),
+        ("microsoft", "win32"),
+        # Python standard library namespaces
+        ("os", "path"),
+        ("os", "environ"),
+        ("sys", "path"),
+        ("urllib", "parse"),
+        ("urllib", "request"),
+        ("http", "client"),
+        ("logging", "handlers"),
+        ("collections", "abc"),
+        ("concurrent", "futures"),
+        ("importlib", "metadata"),
+        # Android namespaces
+        ("android", "app"),
+        ("android", "content"),
+        ("android", "net"),
+        ("android", "os"),
+        ("android", "security"),
+        ("android", "util"),
+        ("android", "view"),
+        ("android", "widget"),
+    }
+)
+
+# Reverse-DNS JVM package prefixes (matched only for 3+ labels).
+_REVERSE_DNS_NAMESPACE_PREFIXES: frozenset[tuple[str, str]] = frozenset(
+    {
+        ("com", "fasterxml"),
+        ("com", "oracle"),
+        ("com", "sun"),
+        ("net", "sf"),
+        ("org", "apache"),
+        ("org", "junit"),
+        ("org", "slf4j"),
+        ("org", "springframework"),
     }
 )
 
@@ -208,12 +162,12 @@ _URL_RE = re.compile(r"\b(?:https?|ftp)://[^\s<>\"'`{}\\|^]+", re.IGNORECASE)
 _DOMAIN_RE = re.compile(
     r"(?<![0-9A-Za-z._-])"
     r"(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+"
-    r"(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9]{2,59})"
+    r"(?:[A-Za-z]{2,63}|xn--[A-Za-z0-9](?:[A-Za-z0-9-]{0,57}[A-Za-z0-9])?)"
     r"(?![0-9A-Za-z_-]|\.[0-9A-Za-z])",
     re.IGNORECASE,
 )
 _DOMAIN_LABEL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
-_TLD_RE = re.compile(r"^(?:[a-z]{2,63}|xn--[a-z0-9]{2,59})$")
+_TLD_RE = re.compile(r"^(?:[a-z]{2,63}|xn--[a-z0-9](?:[a-z0-9-]{0,57}[a-z0-9])?)$")
 
 _SHA256_RE = re.compile(r"(?<![0-9A-Za-z])([0-9A-Fa-f]{64})(?![0-9A-Za-z])")
 _SHA1_RE = re.compile(r"(?<![0-9A-Za-z])([0-9A-Fa-f]{40})(?![0-9A-Za-z])")
@@ -362,7 +316,20 @@ def _extract_ipv6(text: str, *, exclude_private: bool) -> set[str]:
     return results
 
 
-def _is_valid_domain(candidate: str) -> bool:
+def _is_programming_namespace(labels: Sequence[str]) -> bool:
+    if len(labels) < 2:
+        return False
+    first, second = labels[0], labels[1]
+    if first in _NAMESPACE_ROOT_PREFIXES:
+        return True
+    if (first, second) in _NAMESPACE_TWO_LABEL_PREFIXES:
+        return True
+    if len(labels) >= 3 and (first, second) in _REVERSE_DNS_NAMESPACE_PREFIXES:
+        return True
+    return False
+
+
+def _is_valid_domain(candidate: str, *, from_url: bool = False) -> bool:
     domain = candidate.lower().rstrip(".")
     if not domain or len(domain) > 253:
         return False
@@ -378,11 +345,17 @@ def _is_valid_domain(candidate: str) -> bool:
         return False
 
     tld = labels[-1]
-    if not _TLD_RE.match(tld) or tld in FILE_EXTENSION_EXCLUSIONS:
+    if not _TLD_RE.match(tld) or tld not in IANA_TLDS:
         return False
 
     for label in labels:
         if not _DOMAIN_LABEL_RE.match(label):
+            return False
+
+    if not from_url:
+        if tld in AMBIGUOUS_FILE_EXTENSIONS:
+            return False
+        if _is_programming_namespace(labels):
             return False
 
     return True
@@ -396,7 +369,7 @@ def _is_valid_url_host(host: str) -> bool:
         ipaddress.ip_address(lowered)
         return True
     except ValueError:
-        return _is_valid_domain(lowered)
+        return _is_valid_domain(lowered, from_url=True)
 
 
 def _clean_and_normalize_url(raw_url: str) -> tuple[str, str] | None:
@@ -466,7 +439,7 @@ def _extract_urls_and_url_domains(text: str) -> tuple[set[str], set[str], str]:
             continue
         normalized_url, host = cleaned
         urls.add(normalized_url)
-        if _is_valid_domain(host):
+        if _is_valid_domain(host, from_url=True):
             url_domains.add(host)
 
         # Mask the matched URL span so URL paths/queries do not produce bogus domains.

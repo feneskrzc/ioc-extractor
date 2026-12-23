@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ioc-extractor"
-version = "1.0.0"
+version = "1.1.0"
 description = "Extract, validate, refang, and deduplicate Indicators of Compromise (IOCs) from logs and text."
 readme = "README.md"
 license = { file = "LICENSE" }
