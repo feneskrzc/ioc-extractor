@@ -1,0 +1,14 @@
+2026-03-15T08:12:04Z firewall ALLOW src=10.0.0.25 dst=192.0.2.15 dport=443 proto=TCP msg="Outbound TLS session"
+2026-03-15T08:12:09Z dns QUERY client=192.168.1.40 qname=c2.example.com qtype=A rcode=NOERROR
+2026-03-15T08:12:11Z proxy GET src=10.0.0.25 url="https://c2.example.com/beacon?id=alpha01" status=200
+2026-03-15T08:12:15Z ids ALERT src=198.51.100.42 dst=10.0.0.25 ref=(http://drop.example.org/payload.bin), severity=high
+2026-03-15T08:12:19Z analyst NOTE observed defanged indicator hxxps[:]//c2[.]example[.]com/stage1/check and 203[.]0[.]113[.]42
+2026-03-15T08:12:22Z analyst NOTE secondary mirror hxxp://updates(.)example(.)net/pkg/agent.zip hosted on [2001:db8::1]:8443
+2026-03-15T08:12:27Z netflow FLOW src=2001:0db8:0000:0000:0000:0000:0000:0001 dst=fe80::1 bytes=4096
+2026-03-15T08:12:30Z netflow FLOW src=::1 dst=2001:db8:85a3::8a2e:370:7334 bytes=1280
+2026-03-15T08:12:33Z edr FILE_CREATE host=wkstn-01 path=C:\Users\Public\loader.exe md5=6B7053944681F9B77697AE85DEC5B484
+2026-03-15T08:12:36Z edr FILE_HASH host=wkstn-01 file=helper.dll sha1=670e4b9614b3ecf73a96672aa61fa6c5c4312c50
+2026-03-15T08:12:41Z edr PROCESS_START host=wkstn-01 image=script.ps1 sha256=74bb7db23deb06c35c5cc4433dba32cd95a7f08d2dbc0efd243e86870f75db34
+2026-03-15T08:12:44Z edr FILE_HASH host=wkstn-01 duplicate_md5=6b7053944681f9b77697ae85dec5b484
+2026-03-15T08:12:49Z ftp TRANSFER src=127.0.0.1 url=ftp://files.example.org/pub/drop.tar.gz.
+2026-03-15T08:12:55Z app INFO agent version=1.2.3.4.5 invalid_ip=999.1.2.3 parsed_logs=sysmon.evtx,audit.log,config.yaml,settings.json

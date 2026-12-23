@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "ioc-extractor"
+version = "1.0.0"
+description = "Extract, validate, refang, and deduplicate Indicators of Compromise (IOCs) from logs and text."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [
+    { name = "Fehmi Enes Kirazci" },
+]
+keywords = [
+    "cybersecurity",
+    "ioc",
+    "threat-intelligence",
+    "incident-response",
+    "dfir",
+    "soc",
+    "cli",
+]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: Information Technology",
+    "Intended Audience :: System Administrators",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Security",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/feneskrzc/ioc-extractor"
+Repository = "https://github.com/feneskrzc/ioc-extractor"
+Issues = "https://github.com/feneskrzc/ioc-extractor/issues"
+
+[project.scripts]
+ioc-extractor = "ioc_extractor.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
